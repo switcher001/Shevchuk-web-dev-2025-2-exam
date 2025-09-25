@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="card-title mb-0">
+                    <i class="fas fa-edit"></i> Редактировать животное: {{ animal.name }}
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="name" class="form-label">Имя *</label>
+                                <input type="text" class="form-control" id="name" name="name"
+                                       value="{{ animal.name }}" required maxlength="100">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="breed" class="form-label">Порода *</label>
+                                <input type="text" class="form-control" id="breed" name="breed"
+                                       value="{{ animal.breed }}" required maxlength="100">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="age_months" class="form-label">Возраст (месяцев) *</label>
+                                <input type="number" class="form-control" id="age_months" name="age_months"
+                                       value="{{ animal.age_months }}" required min="1" max="240">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="gender" class="form-label">Пол *</label>
+                                <select class="form-select" id="gender" name="gender" required>
+                                    <option value="male" {% if animal.gender == 'male' %}selected{% endif %}>Мужской</option>
+                                    <option value="female" {% if animal.gender == 'female' %}selected{% endif %}>Женский</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="status" class="form-label">Статус *</label>
+                                <select class="form-select" id="status" name="status" disabled>
+                                    <option value="available" {% if animal.status == 'available' %}selected{% endif %}>Доступно для усыновления</option>
+                                    <option value="adoption" {% if animal.status == 'adoption' %}selected{% endif %}>В процессе усыновления</option>
+                                    <option value="adopted" {% if animal.status == 'adopted' %}selected{% endif %}>Усыновлён</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="description" class="form-label">Описание *</label>
+                        <textarea id="description" name="description" required>{{ animal.description }}</textarea>
+                    </div>
+
+                    {% if animal.images %}
+                    <div class="mb-3">
+                        <label class="form-label">Текущие фотографии</label>
+                        <div class="row">
+                            {% for image in animal.images %}
+                            <div class="col-3 mb-2">
+                                <img src="{{ url_for('static', filename='uploads/' ~ animal.id ~ '/' ~ image.filename) }}"
+                                     class="img-thumbnail w-100"
+                                     style="height: 100px; object-fit: cover;">
+                                <small class="d-block text-center mt-1">{{ image.filename }}</small>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('animals.animal_detail', animal_id=animal.id) }}"
+                           class="btn btn-secondary me-md-2">
+                            <i class="fas fa-times"></i> Отмена
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Сохранить изменения
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const easyMDE = new EasyMDE({
+        element: document.getElementById('description'),
+        spellChecker: false,
+        toolbar: [
+            "bold", "italic", "heading", "|",
+            "quote", "unordered-list", "ordered-list", "|",
+            "link", "|",
+            "preview", "side-by-side", "fullscreen", "|",
+            "guide"
+        ],
+        minHeight: "300px",
+        status: ["lines", "words", "cursor"],
+        renderingConfig: {
+            singleLineBreaks: false,
+            codeSyntaxHighlighting: true,
+        }
+    });
+});
+</script>
+{% endblock %}

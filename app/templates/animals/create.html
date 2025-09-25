@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="card-title mb-0">
+                    <i class="fas fa-plus"></i> Добавить новое животное
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data" id="animalForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="name" class="form-label">Имя *</label>
+                                <input type="text" class="form-control" id="name" name="name"
+                                       maxlength="100" value="{{ request.form.name }}">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="breed" class="form-label">Порода *</label>
+                                <input type="text" class="form-control" id="breed" name="breed"
+                                       maxlength="100" value="{{ request.form.breed }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="age_months" class="form-label">Возраст (месяцев) *</label>
+                                <input type="number" class="form-control" id="age_months" name="age_months"
+                                       min="1" max="240" value="{{ request.form.age_months }}">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="gender" class="form-label">Пол *</label>
+                                <select class="form-select" id="gender" name="gender">
+                                    <option value="">Выберите пол</option>
+                                    <option value="male" {% if request.form.gender == 'male' %}selected{% endif %}>Мужской</option>
+                                    <option value="female" {% if request.form.gender == 'female' %}selected{% endif %}>Женский</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="status" class="form-label">Статус *</label>
+                                <select class="form-select" id="status" name="status" disabled>
+                                    <option value="available" {% if request.form.status == 'available' %}selected{% endif %}>Доступно для усыновления</option>
+                                    <option value="adoption" {% if request.form.status == 'adoption' %}selected{% endif %}>В процессе усыновления</option>
+                                    <option value="adopted" {% if request.form.status == 'adopted' %}selected{% endif %}>Усыновлён</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="description" class="form-label">Описание *</label>
+                        <textarea class="form-control" id="description" name="description"
+                                  rows="6" placeholder="Опишите животное...">{{ request.form.description }}</textarea>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="images" class="form-label">Фотографии</label>
+                        <input type="file" class="form-control" id="images" name="images"
+                               multiple accept="image/*">
+                        <div class="form-text">
+                            Можно выбрать несколько фотографий.
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('animals.index') }}" class="btn btn-secondary me-md-2">
+                            <i class="fas fa-arrow-left"></i> Назад
+                        </a>
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <i class="fas fa-save"></i> Сохранить
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const easyMDE = new EasyMDE({
+        element: document.getElementById('description'),
+        spellChecker: false,
+        placeholder: "Опишите животное с помощью Markdown...",
+        toolbar: [
+            "bold", "italic", "heading", "|",
+            "quote", "unordered-list", "ordered-list", "|",
+            "link", "|",
+            "preview", "side-by-side", "fullscreen", "|",
+            "guide"
+        ],
+        minHeight: "300px",
+        status: ["lines", "words", "cursor"],
+        renderingConfig: {
+            singleLineBreaks: false,
+            codeSyntaxHighlighting: true,
+        }
+    });
+
+    const form = document.getElementById('animalForm');
+
+    form.addEventListener('submit', function(e) {
+        const description = easyMDE.value().trim();
+        const name = document.getElementById('name').value.trim();
+        const ageMonths = document.getElementById('age_months').value.trim();
+        const breed = document.getElementById('breed').value.trim();
+        const gender = document.getElementById('gender').value;
+
+        if (!name || !description || !ageMonths || !breed || !gender) {
+            e.preventDefault();
+            alert('Пожалуйста, заполните все обязательные поля (отмечены *)');
+            return false;
+        }
+
+        const age = parseInt(ageMonths);
+        if (age < 1 || age > 240) {
+            e.preventDefault();
+            alert('Возраст должен быть от 1 до 240 месяцев');
+            return false;
+        }
+
+        return true;
+    });
+});
+</script>
+{% endblock %}

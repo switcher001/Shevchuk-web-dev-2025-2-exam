@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Наши питомцы</h1>
+    
+    {% if current_user.is_authenticated and current_user.role.name == 'admin' %}
+    <a href="{{ url_for('animals.create_animal') }}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Добавить животное
+    </a>
+    {% endif %}
+</div>
+
+<form method="get" class="mb-4">
+    <div class="input-group">
+        <input type="text" name="search" class="form-control" placeholder="Поиск по имени, породе или описанию..." 
+               value="{{ search }}">
+        <button type="submit" class="btn btn-outline-secondary">
+            <i class="fas fa-search"></i> Найти
+        </button>
+        {% if search %}
+        <a href="{{ url_for('animals.index') }}" class="btn btn-outline-danger">
+            <i class="fas fa-times"></i> Сбросить
+        </a>
+        {% endif %}
+    </div>
+</form>
+
+<div class="row">
+    {% for animal in animals_pagination.items %}
+    <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card animal-card h-100">
+            {% if animal.images %}
+            <img src="{{ url_for('static', filename='uploads/' ~ animal.id ~ '/' ~ animal.images[0].filename) }}" 
+                 class="card-img-top" alt="{{ animal.name }}" style="height: 200px; object-fit: cover;">
+            {% else %}
+            <div class="card-img-top bg-light d-flex align-items-center justify-content-center" 
+                 style="height: 200px;">
+                <i class="fas fa-paw fa-3x text-muted"></i>
+            </div>
+            {% endif %}
+            
+            <div class="card-body d-flex flex-column">
+                <h5 class="card-title">{{ animal.name }}</h5>
+                <p class="card-text">
+                    <small class="text-muted">
+                        Порода: {{ animal.breed }}<br>
+                        Возраст: {{ animal.age_months }} мес.<br>
+                        Пол: {{ 'Мужской' if animal.gender == 'male' else 'Женский' }}<br>
+                        Статус: 
+                        <span class="badge bg-{{ 'success' if animal.status == 'available' else 'warning' if animal.status == 'adoption' else 'secondary' }}">
+                            {{ 'Доступно' if animal.status == 'available' else 'В процессе' if animal.status == 'adoption' else 'Усыновлён' }}
+                        </span>
+                    </small>
+                </p>
+                
+                {% if animal.adoption_count > 0 %}
+                <p class="text-info">
+                    <small><i class="fas fa-users"></i> Заявок: {{ animal.adoption_count }}</small>
+                </p>
+                {% endif %}
+                
+                <div class="mt-auto">
+                    <div class="btn-group w-100">
+                        <a href="{{ url_for('animals.animal_detail', animal_id=animal.id) }}" 
+                           class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                        
+                        {% if current_user.is_authenticated and current_user.role.name in ['admin', 'moderator'] %}
+                        <a href="{{ url_for('animals.edit_animal', animal_id=animal.id) }}" 
+                           class="btn btn-outline-warning btn-sm">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                        {% endif %}
+                        
+                        {% if current_user.is_authenticated and current_user.role.name == 'admin' %}
+                        <button onclick="confirmDelete({{ animal.id }}, '{{ animal.name }}')" 
+                                class="btn btn-outline-danger btn-sm">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12">
+        <div class="alert alert-info text-center">
+            <i class="fas fa-info-circle"></i> Животные не найдены
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if animals_pagination.pages > 1 %}
+<nav aria-label="Page navigation">
+    <ul class="pagination justify-content-center">
+        {% if animals_pagination.has_prev %}
+        <li class="page-item">
+            <a class="page-link" href="{{ url_for('animals.index', page=animals_pagination.prev_num, search=search) }}">
+                Назад
+            </a>
+        </li>
+        {% endif %}
+        
+        {% for page_num in animals_pagination.iter_pages() %}
+        <li class="page-item {% if page_num == animals_pagination.page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('animals.index', page=page_num, search=search) }}">
+                {{ page_num }}
+            </a>
+        </li>
+        {% endfor %}
+        
+        {% if animals_pagination.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="{{ url_for('animals.index', page=animals_pagination.next_num, search=search) }}">
+                Вперед
+            </a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}

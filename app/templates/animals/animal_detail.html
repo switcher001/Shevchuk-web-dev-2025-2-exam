@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        {% if images %}
+            <div id="animalCarousel" class="carousel slide" data-bs-ride="carousel">
+                <div class="carousel-inner">
+                    {% for image in images %}
+                    <div class="carousel-item {% if loop.first %}active{% endif %}">
+                        <img src="{{ url_for('static', filename='uploads/' ~ animal.id ~ '/' ~ image.filename) }}" 
+                             class="d-block w-100 rounded" 
+                             style="height: 400px; object-fit: cover;" 
+                             alt="{{ animal.name }}">
+                    </div>
+                    {% endfor %}
+                </div>
+                {% if images|length > 1 %}
+                <button class="carousel-control-prev" type="button" data-bs-target="#animalCarousel" data-bs-slide="prev">
+                    <span class="carousel-control-prev-icon"></span>
+                </button>
+                <button class="carousel-control-next" type="button" data-bs-target="#animalCarousel" data-bs-slide="next">
+                    <span class="carousel-control-next-icon"></span>
+                </button>
+                {% endif %}
+            </div>
+        {% else %}
+            <div class="bg-light rounded d-flex align-items-center justify-content-center" 
+                 style="height: 400px;">
+                <i class="fas fa-paw fa-5x text-muted"></i>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="col-md-6">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+            <h1>{{ animal.name }}</h1>
+            <div class="btn-group">
+                {% if current_user.is_authenticated and current_user.role.name in ['admin', 'moderator'] %}
+                <a href="{{ url_for('animals.edit_animal', animal_id=animal.id) }}" 
+                   class="btn btn-warning btn-sm">
+                    <i class="fas fa-edit"></i> Редактировать
+                </a>
+                {% endif %}
+                {% if current_user.is_authenticated and current_user.role.name == 'admin' %}
+                <button onclick="confirmDelete({{ animal.id }}, '{{ animal.name }}')" 
+                        class="btn btn-danger btn-sm">
+                    <i class="fas fa-trash"></i> Удалить
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="row mb-3">
+            <div class="col-sm-6">
+                <strong>Порода:</strong> {{ animal.breed }}
+            </div>
+            <div class="col-sm-6">
+                <strong>Возраст:</strong> {{ animal.age_months }} месяцев
+            </div>
+            <div class="col-sm-6">
+                <strong>Пол:</strong> {{ 'Мужской' if animal.gender == 'male' else 'Женский' }}
+            </div>
+            <div class="col-sm-6">
+                <strong>Статус:</strong> 
+                <span class="badge bg-{{ 'success' if animal.status == 'available' else 'warning' if animal.status == 'adoption' else 'secondary' }}">
+                    {{ 'Доступно для усыновления' if animal.status == 'available' else 'В процессе усыновления' if animal.status == 'adoption' else 'Усыновлён' }}
+                </span>
+            </div>
+        </div>
+        
+        <h5>Описание:</h5>
+        <div class="border rounded p-3 bg-light markdown-content">
+            {{ animal.description|markdown|safe }}
+        </div>
+    </div>
+</div>
+
+<div class="mt-5">
+    {% if current_user.is_authenticated %}
+        {% if current_user.role.name in ['admin', 'moderator'] %}
+            <h3>Заявки на усыновление</h3>
+            {% if adoptions %}
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Пользователь</th>
+                            <th>Контактные данные</th>
+                            <th>Дата заявки</th>
+                            <th>Статус</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for adoption in adoptions %}
+                        <tr>
+                            <td>{{ adoption.user.get_full_name() }}</td>
+                            <td>{{ adoption.contact_info }}</td>
+                            <td>{{ adoption.application_date.strftime('%d.%m.%Y') }}</td>
+                            <td>
+                                <span class="badge bg-{{
+                                    'warning' if adoption.status == 'pending'
+                                    else 'success' if adoption.status == 'accepted'
+                                    else 'danger'
+                                }}">
+                                    {{
+                                        'Ожидает' if adoption.status == 'pending'
+                                        else 'Принята' if adoption.status == 'accepted'
+                                        else 'Отклонена'
+                                    }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if adoption.status == 'pending' %}
+                                <div class="btn-group btn-group-sm">
+                                    <button onclick="updateAdoptionStatus({{ adoption.id }}, 'accepted')"
+                                            class="btn btn-success">
+                                        <i class="fas fa-check"></i> Принять
+                                    </button>
+                                    <button onclick="updateAdoptionStatus({{ adoption.id }}, 'rejected')"
+                                            class="btn btn-danger">
+                                        <i class="fas fa-times"></i> Отклонить
+                                    </button>
+                                </div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted">Заявок на усыновление нет</p>
+            {% endif %}
+
+        {% elif current_user.role.name == 'user' %}
+            {% if user_adoption %}
+                <div class="alert alert-info">
+                    <h5>Ваша заявка на усыновление</h5>
+                    <p><strong>Статус:</strong>
+                        <span class="badge bg-{{
+                            'warning' if user_adoption.status == 'pending'
+                            else 'success' if user_adoption.status == 'accepted'
+                            else 'danger'
+                        }}">
+                            {{
+                                'Ожидает рассмотрения' if user_adoption.status == 'pending'
+                                else 'Принята' if user_adoption.status == 'accepted'
+                                else 'Отклонена'
+                            }}
+                        </span>
+                    </p>
+                    <p><strong>Дата подачи:</strong> {{ user_adoption.application_date.strftime('%d.%m.%Y') }}</p>
+                    <p><strong>Контактные данные:</strong> {{ user_adoption.contact_info }}</p>
+                </div>
+            {% elif animal.status == 'available' %}
+                <button class="btn btn-primary btn-lg" data-bs-toggle="modal" data-bs-target="#adoptionModal">
+                    <i class="fas fa-heart"></i> Подать заявку на усыновление
+                </button>
+            {% elif animal.status == 'adoption' %}
+                <button class="btn btn-primary btn-lg" data-bs-toggle="modal" data-bs-target="#adoptionModal">
+                    <i class="fas fa-heart"></i> Подать заявку на усыновление
+                </button>
+            {% else %}
+                <div class="alert alert-warning">
+                    Это животное уже не доступно для усыновления
+                </div>
+            {% endif %}
+        {% endif %}
+    {% else %}
+        <div class="alert alert-info">
+            <a href="{{ url_for('auth.login', next=url_for('animals.animal_detail', animal_id=animal.id)) }}"
+               class="alert-link">Войдите в систему</a>, чтобы подать заявку на усыновление
+        </div>
+    {% endif %}
+</div>
+
+<div class="modal fade" id="adoptionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Заявка на усыновление {{ animal.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="adoptionForm">
+                <div class="modal-body">
+                    <input type="hidden" name="animal_id" value="{{ animal.id }}">
+                    <div class="mb-3">
+                        <label for="contact_info" class="form-label">Контактные данные *</label>
+                        <textarea class="form-control" id="contact_info" name="contact_info"
+                                  rows="3" required placeholder="Укажите ваши контактные данные для связи..."></textarea>
+                        <div class="form-text">Телефон, email или другие способы связи</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary">Отправить заявку</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.markdown-content {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.6;
+}
+
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3,
+.markdown-content h4,
+.markdown-content h5,
+.markdown-content h6 {
+    margin-top: 1.5rem;
+    margin-bottom: 1rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.markdown-content h1 { font-size: 2rem; border-bottom: 1px solid #eaecef; padding-bottom: 0.3rem; }
+.markdown-content h2 { font-size: 1.5rem; border-bottom: 1px solid #eaecef; padding-bottom: 0.3rem; }
+.markdown-content h3 { font-size: 1.25rem; }
+.markdown-content h4 { font-size: 1.1rem; }
+.markdown-content h5 { font-size: 1rem; }
+.markdown-content h6 { font-size: 0.9rem; color: #6c757d; }
+
+.markdown-content p {
+    margin-bottom: 1rem;
+}
+
+.markdown-content ul,
+.markdown-content ol {
+    margin-bottom: 1rem;
+    padding-left: 2rem;
+}
+
+.markdown-content li {
+    margin-bottom: 0.25rem;
+}
+
+.markdown-content blockquote {
+    border-left: 4px solid #dfe2e5;
+    padding: 0 1rem;
+    margin: 1rem 0;
+    color: #6a737d;
+}
+
+.markdown-content table {
+    border-collapse: collapse;
+    margin: 1rem 0;
+    width: 100%;
+}
+
+.markdown-content table th,
+.markdown-content table td {
+    border: 1px solid #dfe2e5;
+    padding: 0.5rem 0.75rem;
+}
+
+.markdown-content table th {
+    background-color: #f6f8fa;
+    font-weight: 600;
+}
+
+.markdown-content code {
+    background-color: #f6f8fa;
+    padding: 0.2rem 0.4rem;
+    border-radius: 3px;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.85em;
+}
+
+.markdown-content pre {
+    background-color: #f6f8fa;
+    padding: 1rem;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 1rem 0;
+}
+
+.markdown-content pre code {
+    background: none;
+    padding: 0;
+}
+
+.markdown-content strong {
+    font-weight: 600;
+}
+
+.markdown-content em {
+    font-style: italic;
+}
+
+.markdown-content a {
+    color: #0366d6;
+    text-decoration: none;
+}
+
+.markdown-content a:hover {
+    text-decoration: underline;
+}
+</style>
+
+<script>
+function updateAdoptionStatus(adoptionId, status) {
+    if (!confirm('Вы уверены, что хотите изменить статус заявки?')) return;
+
+    fetch('/adoptions/' + adoptionId + '/update_status', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: 'status=' + status
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            location.reload();
+        } else {
+            alert('Ошибка: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Произошла ошибка');
+    });
+}
+
+document.getElementById('adoptionForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const formData = new FormData(this);
+    const submitBtn = this.querySelector('button[type="submit"]');
+
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Отправка...';
+
+    try {
+        const response = await fetch('/adoptions/create', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            alert(data.message);
+            const modal = bootstrap.Modal.getInstance(document.getElementById('adoptionModal'));
+            modal.hide();
+            setTimeout(() => {
+                location.reload();
+            }, 500);
+        } else {
+            alert('Ошибка: ' + data.message);
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = 'Отправить заявку';
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Произошла ошибка при отправке заявки');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = 'Отправить заявку';
+    }
+});
+
+
+document.getElementById('adoptionModal').addEventListener('show.bs.modal', function () {
+    document.getElementById('adoptionForm').reset();
+});
+
+function confirmDelete(animalId, animalName) {
+    if (confirm(`Вы уверены, что хотите удалить животное "${animalName}"?`)) {
+        fetch(`/animals/${animalId}/delete`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                window.location.href = '/animals/';
+            } else {
+                alert('Ошибка при удалении: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Произошла ошибка при удалении');
+        });
+    }
+}
+</script>
+{% endblock %}
